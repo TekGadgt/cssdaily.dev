@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { deleteAccount, getSession, returnPath, startGitHubSignIn } from './account';
+import { deleteAccount, getSession, returnPath, signOut, startGitHubSignIn } from './account';
 
 const res = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
@@ -23,6 +23,12 @@ describe('account client', () => {
     const init = (fetchFn.mock.calls[0] as unknown as [string, RequestInit])[1];
     expect(JSON.parse(init.body as string)).toEqual({ provider: 'github', callbackURL: '/challenge/2026-11-12/' });
     await expect(startGitHubSignIn('/', vi.fn(async () => res(403, {})))).rejects.toThrow(/could not start/);
+  });
+
+  it('reports whether sign-out succeeded', async () => {
+    await expect(signOut(vi.fn(async () => res(200, { success: true })))).resolves.toBe(true);
+    await expect(signOut(vi.fn(async () => res(429, {})))).resolves.toBe(false);
+    await expect(signOut(vi.fn(async () => { throw new TypeError('offline'); }))).resolves.toBe(false);
   });
 
   it('maps deletion outcomes, including a stale session needing re-authentication', async () => {

@@ -1,9 +1,13 @@
 /**
- * Workers' fetch sends no User-Agent by default, and github.com blocks
- * requests without one ("Access to this site has been restricted"). Better
- * Auth sets one for api.github.com calls but not for the OAuth token
- * exchange (github.com/login/oauth/access_token), so sign-in failed with
- * invalid_code in production (2026-11-12).
+ * Workers' fetch sends no User-Agent by default. Better Auth sets one for
+ * api.github.com calls but not for the OAuth token exchange
+ * (github.com/login/oauth/access_token), and GitHub asks every client to
+ * identify itself. This makes sure the exchange does.
+ *
+ * It is not a proven fix for the 2026-11-12 sign-in failures (invalid_code
+ * after GitHub answered 429 "Access to this site has been restricted"): that
+ * was GitHub throttling, most likely from repeated sign-in testing or
+ * Cloudflare's shared egress IPs, and the exact trigger is unknown.
  *
  * Imported first by src/lib/auth.ts so the wrapper is in place before
  * Better Auth captures fetch. Only GitHub hosts are touched, and an

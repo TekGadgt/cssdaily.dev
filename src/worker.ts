@@ -20,7 +20,7 @@ export default {
     }
 
     // Better Auth: sign-in, OAuth callback, session, sign-out, deletion.
-    // Built per request (D1 is only bound inside a request).
+    // Built once per isolate and reused (src/lib/auth.ts).
     // The account menu asks on every page view, and nearly every visitor is
     // signed out. Without a session cookie the answer is always null, so give
     // it without loading Better Auth (cold loads cost ~100 ms CPU).

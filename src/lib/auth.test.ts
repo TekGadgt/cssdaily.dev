@@ -34,10 +34,15 @@ describe('authOptions', () => {
     }
   });
 
-  it('records a tombstone after deletion', async () => {
-    const onUserDeleted = vi.fn(async () => {});
-    await authOptions({ ...config, onUserDeleted }).user!.deleteUser!.afterDelete!({ id: 'user-123' } as never);
-    expect(onUserDeleted).toHaveBeenCalledWith('user-123');
+  it('records the tombstone before deleting, so a failed write stops the deletion', async () => {
+    const recordDeletion = vi.fn(async () => {});
+    const deleteUser = authOptions({ ...config, recordDeletion }).user!.deleteUser!;
+    expect(deleteUser.afterDelete).toBeUndefined();
+    await deleteUser.beforeDelete!({ id: 'user-123' } as never);
+    expect(recordDeletion).toHaveBeenCalledWith('user-123');
+
+    const failing = authOptions({ ...config, recordDeletion: async () => { throw new Error('D1 down'); } });
+    await expect(failing.user!.deleteUser!.beforeDelete!({ id: 'user-123' } as never)).rejects.toThrow('D1 down');
   });
 });
 
@@ -57,5 +62,23 @@ describe('createAuth caching', () => {
 
   it('rebuilds when the configuration changes', () => {
     expect(createAuth(env('b'.repeat(40)))).not.toBe(createAuth(env('c'.repeat(40))));
+  });
+
+  it('uses the latest request\'s D1 binding, not the one it was built with', async () => {
+    const d1 = () => {
+      const run = vi.fn(async () => ({}));
+      const prepare = vi.fn(() => ({ bind: () => ({ run }) }));
+      return { prepare, batch() {}, exec() {}, run };
+    };
+    const [before, after] = [d1(), d1()];
+    const secret = 'd'.repeat(40);
+    const first = createAuth({ ...env(secret), DB: before } as unknown as Env);
+    const second = createAuth({ ...env(secret), DB: after } as unknown as Env);
+    expect(second).toBe(first);
+
+    await second.options.user!.deleteUser!.beforeDelete!({ id: 'user-9' } as never);
+    expect(after.prepare).toHaveBeenCalledWith(expect.stringContaining('account_deletions'));
+    expect(after.run).toHaveBeenCalled();
+    expect(before.prepare).not.toHaveBeenCalled();
   });
 });
