@@ -7,7 +7,7 @@ export interface AuthConfig {
   githubClientId: string;
   githubClientSecret: string;
   /** Records a deletion tombstone (src/lib/auth.ts); absent when generating the schema. */
-  onUserDeleted?: (userId: string) => Promise<void>;
+  recordDeletion?: (userId: string) => Promise<void>;
 }
 
 // GitHub's OAuth tokens are never used after sign-in (no API calls on the
@@ -44,8 +44,13 @@ export function authOptions(config: AuthConfig): Omit<BetterAuthOptions, 'databa
         enabled: true,
         // Deleting an OAuth-only account requires a fresh session (default
         // freshAge: 1 day); the account menu handles re-authentication.
-        afterDelete: async (user) => {
-          await config.onUserDeleted?.(user.id);
+        // The tombstone is written before Better Auth deletes anything: if it
+        // can't be recorded, deletion stops, so a restore can never bring back
+        // an account whose deletion went unrecorded. A deletion that then
+        // fails leaves a tombstone for a live account; the next restore
+        // deletes it, which is what the player asked for.
+        beforeDelete: async (user) => {
+          await config.recordDeletion?.(user.id);
         },
       },
     },

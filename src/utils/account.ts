@@ -47,8 +47,14 @@ export async function startGitHubSignIn(callbackURL: string, fetchFn: typeof fet
   return data.url;
 }
 
-export async function signOut(fetchFn: typeof fetch = fetch): Promise<void> {
-  await fetchFn('/api/auth/sign-out', { method: 'POST', credentials: 'same-origin', headers: json, body: '{}' });
+/** False when the session may still be active (an error or no connection). */
+export async function signOut(fetchFn: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const res = await fetchFn('/api/auth/sign-out', { method: 'POST', credentials: 'same-origin', headers: json, body: '{}' });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

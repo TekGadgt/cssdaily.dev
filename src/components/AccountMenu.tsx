@@ -28,7 +28,11 @@ export default function AccountMenu() {
     if (outcome === 'reauth') {
       // Never deletes on return: the flag only re-opens this confirmation
       if (window.confirm('For your security, please confirm with GitHub first. You\'ll come back here to finish.')) {
-        window.location.assign(await startGitHubSignIn(returnPath(window.location, true)));
+        try {
+          window.location.assign(await startGitHubSignIn(returnPath(window.location, true)));
+        } catch {
+          window.alert('Couldn\'t reach GitHub to confirm. Please try again.');
+        }
       }
       return;
     }
@@ -129,8 +133,12 @@ export default function AccountMenu() {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              await signOut();
-              window.location.replace(returnPath(window.location));
+              if (await signOut()) {
+                window.location.replace(returnPath(window.location));
+                return;
+              }
+              setBusy(false);
+              window.alert('You could not be signed out. Please try again.');
             }}
             className="w-full text-left px-3 py-2 text-gray-200 hover:bg-gray-800"
           >
